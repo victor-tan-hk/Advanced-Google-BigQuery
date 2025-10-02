@@ -1,0 +1,138 @@
+
+
++++++ WINDOW FUNCTIONS	++++++++++
+
+
+3.1	AGGREGATION FUNCTIONS	
+
+SELECT SUM(Quantity) AS TotalQuantity from lab_dataset.sampleorders;
+
+
+SELECT OrderId, CustId, ProdId, Quantity, 
+SUM(Quantity) AS TotalQuantity 
+FROM lab_dataset.sampleorders;
+
+
+SELECT OrderId, CustId, ProdId, Quantity, 
+  SUM(Quantity) OVER() AS TotalQuantity 
+FROM lab_dataset.sampleorders
+ORDER BY OrderId;
+
+
+SELECT ProdId, ProdName, ProdCategory,  Price,
+  SUM(Price) OVER () AS GrandTotalPrice
+FROM lab_dataset.sampleproducts
+ORDER BY ProdId;
+
+
+SELECT OrderId, CustId, ProdId, Quantity, 
+  ROUND(AVG(Quantity) OVER(),1) AS AverageOverallQuantity 
+FROM lab_dataset.sampleorders
+ORDER BY OrderId;
+
+
+
+3.1.1	Using PARTITION clause	
+
+SELECT CustId, OrderId, Quantity,
+  SUM(Quantity) OVER (PARTITION BY CustId) AS CustomerTotalQuantity,
+  SUM(Quantity) OVER () AS GrandTotalQuantity
+FROM lab_dataset.sampleorders
+ORDER BY CustId;
+
+SELECT ProdId, ProdName, ProdCategory, StockLevel,
+  SUM(StockLevel) OVER (PARTITION BY ProdCategory) AS TotalStockByCategory,
+
+
+3.1.2	Using ORDER BY clause	
+
+SELECT OrderId, OrderDate, Quantity,
+  SUM(Quantity) OVER (
+    ORDER BY OrderDate
+  ) AS RunningTotalOrders
+FROM lab_dataset.sampleorders
+ORDER BY OrderDate, OrderId;
+
+SELECT CustId, OrderId, OrderDate, Quantity,
+  SUM(Quantity) OVER (
+    PARTITION BY CustId
+    ORDER BY OrderDate
+  ) AS RunningTotalByCustomer
+FROM lab_dataset.sampleorders
+ORDER BY CustId, OrderDate;
+
+
+3.1.3	Using the QUALIFY clause	
+
+SELECT ProdId, ProdName, ProdCategory, StockLevel,
+  SUM(StockLevel) OVER (PARTITION BY ProdCategory) AS TotalStockByCategory,
+  SUM(StockLevel) OVER () AS TotalOverallStock,
+FROM lab_dataset.sampleproducts
+ORDER BY ProdCategory;
+
+
+SELECT ProdId, ProdName, ProdCategory, StockLevel,
+  SUM(StockLevel) OVER (PARTITION BY ProdCategory) AS TotalStockByCategory,
+  SUM(StockLevel) OVER () AS TotalOverallStock,
+FROM lab_dataset.sampleproducts
+QUALIFY TotalStockByCategory > 60
+ORDER BY ProdCategory;
+
+
+3.2	RANKING  / NUMBERING FUNCTIONS	
+
+SELECT  CustId, Credit,
+  RANK() OVER (ORDER BY Credit DESC) AS CreditRank
+FROM lab_dataset.samplecustomers
+ORDER BY CreditRank;
+
+SELECT  CustId, Credit,
+  DENSE_RANK() OVER (ORDER BY Credit DESC) AS CreditRank
+FROM lab_dataset.samplecustomers
+ORDER BY CreditRank;
+
+
+SELECT  CustId, Credit,
+  ROW_NUMBER() OVER (ORDER BY Credit DESC) AS CreditRank
+FROM lab_dataset.samplecustomers
+ORDER BY CreditRank;
+
+
+3.3	NAVIGATION FUNCTIONS	
+
+
+SELECT Country, CustId, Name, Credit,
+  FIRST_VALUE(Name) OVER (
+    PARTITION BY Country
+    ORDER BY Credit ASC
+  ) AS LowestCreditCustomer,
+FROM lab_dataset.samplecustomers
+ORDER BY Country, Credit;
+
+
+SELECT Country, CustId, Name, Credit,
+  LAST_VALUE(Name) OVER (
+    PARTITION BY Country
+    ORDER BY Credit ASC
+    ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+  ) AS HighestCreditCustomer,
+FROM lab_dataset.samplecustomers
+ORDER BY Country, Credit;
+
+
+SELECT  Country, CustId, Name, Credit,
+  LAG(Credit) OVER (
+    PARTITION BY Country
+    ORDER BY Credit
+  ) AS PrevCredit,
+  LEAD(Credit) OVER (
+    PARTITION BY Country
+    ORDER BY Credit
+  ) AS NextCredit
+FROM lab_dataset.samplecustomers
+ORDER BY Country, Credit;
+
+
+
+
+

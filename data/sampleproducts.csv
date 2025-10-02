@@ -1,0 +1,6 @@
+ProdId,ProdName,ProdCategory,StockLevel,Price
+Prod1,Phone,Electronics,30,56.9
+Prod2,Chair,Home,25,43.2
+Prod3,Lego,Toys,20,88.7
+Prod4,Sofa,Home,28,25.5
+Prod5,Laptop,Electronics,50,67.4

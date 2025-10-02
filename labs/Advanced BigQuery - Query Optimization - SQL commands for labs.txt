@@ -1,0 +1,546 @@
+
+
++++ INTRO TO QUERY PERFORMANCE AND BILLING MODEL	
+
+++++ 3.2	EXECUTION DETAILS FOR SMALL TABLE SIZES	
+
+SELECT * FROM lab_dataset.sampleorders;
+
+SELECT * FROM lab_dataset.sampleorders
+ORDER BY OrderId;
+
+SELECT ProdId, SUM(Quantity) AS TotalQuantity 
+FROM lab_dataset.sampleorders
+GROUP BY ProdId;
+
+SELECT Status, AVG(Quantity) AS AvgQuantity 
+FROM lab_dataset.sampleorders
+WHERE Quantity > 20
+GROUP BY Status
+HAVING AvgQuantity > 45
+ORDER BY AvgQuantity DESC;
+
+
+SELECT COUNT(DISTINCT(Status)) AS TotalStatus 
+FROM lab_dataset.sampleorders;
+
+
+SELECT c.CustId, c.Name, c.Country
+FROM lab_dataset.samplecustomers AS c
+LEFT JOIN lab_dataset.sampleorders AS o USING (CustId)
+WHERE o.OrderId IS NULL;
+
+
+SELECT o.OrderId, o.OrderDate, c.CustId, c.Name AS CustName,
+  p.ProdId, p.ProdName, o.Quantity, p.Price,
+  (o.Quantity * p.Price) AS TotalPrice
+FROM lab_dataset.sampleorders AS o
+JOIN lab_dataset.samplecustomers AS c
+  ON o.CustId = c.CustId
+JOIN lab_dataset.sampleproducts AS p
+  ON o.ProdId = p.ProdId
+ORDER BY o.OrderId;
+
+
+
+
+++++ 3.3	EXECUTION DETAILS FOR LARGE TABLES	
+
+
+SELECT bike_type, SUM(duration_minutes) AS TotalDuration 
+FROM bigquery-public-data.austin_bikeshare.bikeshare_trips
+GROUP BY bike_type
+ORDER BY TotalDuration DESC;
+
+++++ 4	PARTITIONING	
+
+++++  4.1	TIME-UNIT COLUMN PARTITIONED TABLE	
+
+++++  4.1.1	Creating by loading from an external data source	
+
+SELECT * FROM lab_dataset.partdateday
+WHERE OrderDate = DATE('2025-06-15');
+
+
+SELECT * FROM lab_dataset.partdateday 
+WHERE OrderDate > DATE('2025-06-17')
+ORDER BY OrderDate;
+
+SELECT * FROM lab_dataset.partdateday 
+WHERE OrderDate BETWEEN DATE('2025-06-16') AND DATE('2025-06-18')
+ORDER BY OrderDate;
+
+SELECT * FROM lab_dataset.partdateday;
+
+
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partdateday' AND partition_id IS NOT NULL
+ORDER BY partition_id;
+
+
+SELECT COUNT(*) FROM lab_dataset.partdateday
+WHERE OrderDate = DATE('2025-06-15');
+
+SELECT COUNT(*) FROM lab_dataset.partdateday
+WHERE OrderDate = DATE('2025-06-16');
+
+
+SELECT * 
+FROM [lab_dataset.partdateday$__PARTITIONS_SUMMARY__];
+
+SELECT * FROM [lab_dataset.partdateday$__NULL__];
+
+
+
+
+++++ 4.1.2	Creating by running from a query result	25
+
+SELECT *,  DATE_TRUNC(OrderDate, MONTH) AS Month 
+FROM lab_dataset.tempmonths
+ORDER BY Month, OrderId;
+
+
+
+SELECT DISTINCT(DATE_TRUNC(OrderDate, MONTH)) AS UniqueDate
+FROM lab_dataset.tempmonths
+ORDER BY UniqueDate;
+
+
+CREATE TABLE lab_dataset.partdatemonth 
+PARTITION BY Month
+AS (
+  SELECT *,  DATE_TRUNC(OrderDate, MONTH) AS Month 
+  FROM lab_dataset.tempmonths
+);
+
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partdatemonth' AND partition_id IS NOT NULL;
+
+SELECT * FROM lab_dataset.partdatemonth
+WHERE Month = DATE('2025-02-01');
+
+SELECT * FROM lab_dataset.partdatemonth 
+WHERE Month BETWEEN DATE('2025-03-01') AND DATE('2025-05-18')
+ORDER BY Month;
+
+SELECT * FROM lab_dataset.partdatemonth;
+
+
+
+
+++++ 4.2	INTEGER RANGE PARTITIONED TABLE	28
+
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partinteger' AND partition_id IS NOT NULL
+ORDER BY partition_id;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity BETWEEN 0 and 9;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity BETWEEN 10 and 19;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity BETWEEN 20 and 29;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity BETWEEN 30 and 39;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity BETWEEN 40 and 49;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity BETWEEN 100 and 109;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity >= 70 ORDER BY Quantity;
+
+SELECT * FROM lab_dataset.partinteger 
+WHERE Quantity = 10;
+
+SELECT * FROM lab_dataset.partinteger; 
+
+++++ 4.3	INGESTION-TIME PARTITIONED TABLE
+
+SELECT * FROM lab_dataset.partingestion;
+	
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partingestion' AND partition_id IS NOT NULL;
+
+SELECT *, _PARTITIONTIME AS pt, _PARTITIONDATE AS pd
+FROM lab_dataset.partingestion;
+
+SELECT *, _PARTITIONDATE FROM lab_dataset.partingestion 
+WHERE _PARTITIONDATE = DATE('date you are interested in');
+
+SELECT *, _PARTITIONDATE FROM lab_dataset.partingestion 
+WHERE _PARTITIONDATE BETWEEN DATE('firstdate') AND DATE('seconddate');
+
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partingestionhour' AND partition_id IS NOT NULL;
+
+select *, _PARTITIONTIME AS pt
+FROM lab_dataset.partingestionhour;
+
+SELECT *, _PARTITIONTIME FROM lab_dataset.partingestionhour
+WHERE _PARTITIONTIME = TIMESTAMP('YYYY-MM-DD HH:00:00 UTC');
+
+SELECT *, _PARTITIONTIME FROM lab_dataset.partingestionhour
+WHERE  _PARTITIONTIME BETWEEN TIMESTAMP('firsttimestamp') AND  TIMESTAMP('secondtimestamp')
+  
+
+++++ 4.4	WORKING WITH PARTITIONED TABLES	
+
+++++ 4.4.1	Setting partition expiration	
+
+ALTER TABLE lab_dataset.partdateday
+SET OPTIONS (partition_expiration_days = 5);
+
+
+++++ 4.4.2	Setting partition requirement filter	
+
+SELECT * FROM lab_dataset.partdatemonth
+WHERE Quantity > 80;
+
+ALTER TABLE lab_dataset.partdatemonth
+SET OPTIONS (require_partition_filter = true);
+
+SELECT * FROM lab_dataset.partdatemonth
+WHERE Quantity > 80;
+
+ALTER TABLE lab_dataset.partdatemonth
+SET OPTIONS (require_partition_filter = false);
+
+
+++++ 4.4.3	Adding rows / partitions to an existing ++++ partitioned table	
+
+++++ 4.5	PARTITIONING SUMMARY	
+
+++++ 5	CLUSTERING	
+
+++++ 5.1	WORKING WITH STANDALONE CLUSTERED TABLES	
+
+SELECT * FROM lab_dataset.clusterorders
+WHERE ProdId = 'Prod1' 
+AND Status IN ('hold','delivered');
+
+
+SELECT ProdId, SUM(Quantity) AS ProdQuantity
+FROM lab_dataset.clusterorders
+GROUP BY ProdId 
+ORDER BY ProdQuantity DESC;  
+
+SELECT * FROM lab_dataset.clusterorders
+WHERE Status IN ('hold','delivered')
+AND ProdId = 'Prod1';
+
+
+SELECT * FROM lab_dataset.clusterorders
+WHERE OrderId >  'Ord08'
+ORDER By OrderId;
+
+
+++++ 5.2	WORKING WITH CLUSTERS AND PARTITIONS	
+
+SELECT *, _PARTITIONDATE AS pd
+FROM lab_dataset.part_cluster_ingest;
+
+SELECT *, _PARTITIONDATE FROM lab_dataset.part_cluster_ingest 
+WHERE _PARTITIONDATE = DATE('put today’s date here')
+AND ProdId IN ('Prod1','Prod2')
+ORDER BY ProdId;
+
+SELECT *,  DATE_TRUNC(OrderDate, MONTH) AS Month 
+FROM lab_dataset.temporders
+ORDER BY Month, OrderId;
+
+SELECT DISTINCT(DATE_TRUNC(OrderDate, MONTH)) AS UniqueDate
+FROM lab_dataset.temporders
+ORDER BY UniqueDate;
+
+CREATE TABLE lab_dataset.part_cluster_month 
+PARTITION BY Month
+CLUSTER BY ProdId
+AS (
+  SELECT *,  DATE_TRUNC(OrderDate, MONTH) AS Month 
+  FROM lab_dataset.temporders
+);
+
+
+SELECT * FROM lab_dataset.part_cluster_month 
+WHERE Month = DATE('2025-08-1')
+AND ProdId IN ('Prod1','Prod3')
+ORDER BY ProdId;
+
+
+SELECT * FROM lab_dataset.clusterorders
+WHERE OrderId >  'Ord08'
+ORDER By OrderId;
+
+
+++++ 6	DML STATEMENTS FOR MODIFYING TABLES	
+++++ 6.1.1	Using INSERT to add new rows to table	
+
+
+INSERT INTO lab_dataset.sampleorders 
+(OrderId, CustId, ProdId, Quantity, OrderDate, Status)
+VALUES
+  ('Ord31', 'Cust02', 'Prod3', 8, DATE '2025-08-20', 'confirmed'),
+  ('Ord32', 'Cust04', 'Prod5', 12, DATE '2025-08-22', 'shipped'),
+  ('Ord33', 'Cust08', 'Prod1', 15, DATE '2025-09-03', 'hold');
+
+SELECT * FROM lab_dataset.sampleorders;
+
+INSERT INTO lab_dataset.sampleorders 
+VALUES
+  ('Ord34', 'Cust03', 'Prod2', 8, DATE '2025-09-09', 'confirmed');
+
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partdateday' AND partition_id IS NOT NULL
+ORDER BY partition_id;
+
+
+INSERT INTO lab_dataset.partdateday 
+(OrderId, Quantity, OrderDate)
+VALUES
+  ('Ord51', 8, DATE '2025-06-21'),
+  ('Ord52', 20, DATE '2025-06-21'),
+  ('Ord53', 5, DATE '2025-06-22'),
+  ('Ord54', 17, DATE '2025-06-22');
+
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partdateday' AND partition_id IS NOT NULL
+ORDER BY partition_id;
+
+
+++++ 6.1.2	Using UPDATE to update existing row values in a table	
+
+SELECT OrderId, Status 
+FROM lab_dataset.sampleorders
+WHERE OrderId = 'Ord01';
+
+UPDATE lab_dataset.sampleorders
+SET Status = 'delivered'
+WHERE OrderId = 'Ord01';
+
+SELECT OrderId, Status 
+FROM lab_dataset.sampleorders
+WHERE OrderId = 'Ord01';
+
+SELECT OrderId, ProdId, Status, Quantity
+FROM lab_dataset.sampleorders
+WHERE Quantity > 40;
+
+UPDATE lab_dataset.sampleorders
+SET 
+  Quantity = Quantity + 2,
+  Status   = 'delivered',
+  ProdId = 'Prod5'
+WHERE Quantity > 40;
+
+SELECT OrderId, ProdId, Status, Quantity
+FROM lab_dataset.sampleorders
+WHERE Quantity > 40;
+
+
+++++ 6.1.3	Using DELETE to delete existing rows in a table	
+
+SELECT * FROM lab_dataset.sampleorders
+WHERE OrderId = 'Ord32';
+
+DELETE lab_dataset.sampleorders
+WHERE OrderId = 'Ord32';
+
+SELECT * FROM lab_dataset.sampleorders
+WHERE OrderId = 'Ord32';
+
+SELECT * FROM lab_dataset.sampleorders
+WHERE OrderDate > '2025-08-15';
+
+DELETE lab_dataset.sampleorders
+WHERE OrderDate > '2025-08-15';
+
+++++ 6.1.4	Using MERGE to combine INSERT, UPDATE and DELETE operations	
+
+
+
+SELECT * FROM lab_dataset.sampleorders
+WHERE OrderDate > '2025-08-15';
+MERGE lab_dataset.sampleorders AS T
+USING lab_dataset.stagingorders AS S
+ON T.OrderId = S.OrderId
+WHEN MATCHED AND S.Status = 'cancelled' THEN
+  DELETE
+WHEN MATCHED THEN
+  UPDATE SET 
+    T.Quantity = S.Quantity,
+    T.Status   = S.Status
+WHEN NOT MATCHED THEN
+  INSERT (OrderId, CustId, ProdId, Quantity, OrderDate, Status)
+  VALUES (S.OrderId, S.CustId, S.ProdId, S.Quantity, S.OrderDate, S.Status);
+
+
+
+++++ 7	TECHNIQUES FOR OPTIMIZING QUERY PERFORMANCE	53
+
+
+++++ 7.1	MATERIALIZED VIEWS	
+
+CREATE MATERIALIZED VIEW lab_dataset.malaysian AS (
+  SELECT * 
+  FROM lab_dataset.samplecustomers  
+  WHERE Country = 'Malaysia'
+);
+
+SELECT * FROM lab_dataset.malaysian;
+
+SELECT * FROM lab_dataset.malaysian 
+WHERE Credit > 6000;
+
+INSERT INTO lab_dataset.samplecustomers 
+(CustId,Name,Country,Credit)
+VALUES
+  ('Cust21', 'Peter', 'UK', 3000),
+  ('Cust22', 'Razak', 'Malaysia', 7000),
+  ('Cust23', 'James', 'Australia', 6000),
+  ('Cust24', 'Krishna', 'Malaysia', 5000);  
+
+SELECT * FROM lab_dataset.malaysian;
+
+++++ 7.2	TEMPORARY TABLES	
+
+-- Create the temporary table 
+CREATE TEMP TABLE temp_date_day(OrderId STRING, Quantity INTEGER, OrderDate DATE) AS 
+  SELECT * FROM lab_dataset.partdateday
+  WHERE OrderDate > DATE('2025-06-17')
+  ORDER BY Quantity;
+-- Reference the temporary table
+SELECT * FROM temp_date_day
+WHERE Quantity > 70;
+
+
+WITH temp_date_day AS (
+  SELECT * FROM lab_dataset.partdateday
+  WHERE OrderDate > DATE('2025-06-17')
+  ORDER BY Quantity
+)
+SELECT *
+FROM temp_date_day
+WHERE Quantity > 70;
+
+
+
+
+-- Create the temporary table 
+CREATE TEMP TABLE temp_date_day(OrderId STRING, Quantity INTEGER, OrderDate DATE) AS 
+  SELECT * FROM lab_dataset.partdateday
+  WHERE OrderDate > DATE('2025-06-17')
+  ORDER BY Quantity;
+-- Reference the temporary table in first statement
+SELECT * FROM temp_date_day
+WHERE Quantity > 70;
+-- Reference the temporary table in second statement
+SELECT * FROM temp_date_day
+WHERE Quantity < 40;
+-- Reference the temporary table in third statement
+SELECT * FROM temp_date_day
+WHERE OrderDate > DATE('2025-06-19');
+
+
+
+WITH temp_date_day AS (
+  SELECT * FROM lab_dataset.partdateday
+  WHERE OrderDate > DATE('2025-06-17')
+  ORDER BY Quantity
+)
+SELECT * FROM temp_date_day
+WHERE Quantity > 70;
+
+WITH temp_date_day AS (
+  SELECT * FROM lab_dataset.partdateday
+  WHERE OrderDate > DATE('2025-06-17')
+  ORDER BY Quantity
+)
+SELECT * FROM temp_date_day
+WHERE Quantity < 40;
+
+WITH temp_date_day AS (
+  SELECT * FROM lab_dataset.partdateday
+  WHERE OrderDate > DATE('2025-06-17')
+  ORDER BY Quantity
+)
+SELECT * FROM temp_date_day
+WHERE OrderDate > DATE('2025-06-19');
+
+
+
+++++ 7.3	DESTINATION TABLES	
+
+SELECT * FROM lab_dataset.partdateday
+WHERE OrderDate > DATE('2025-06-17')
+ORDER BY Quantity;
+
+SELECT * FROM lab_dataset.permanent_table
+WHERE Quantity > 70;
+
+
+++++ 7.4	SQL ANTI-PATTERNS	
+++++ 7.4.1	Avoid SELECT *	
+++++ 7.4.2	Avoid self-joins
+
+SELECT CustId, OrderId, OrderDate 
+FROM lab_dataset.sampleorders
+ORDER BY CustId, OrderDate;
+
+
+SELECT o1.OrderId, o1.CustId, o1.OrderDate,
+  MIN(o2.OrderDate) AS next_order_date
+FROM lab_dataset.sampleorders AS o1
+LEFT JOIN lab_dataset.sampleorders AS o2
+  ON  o1.CustId = o2.CustId
+  AND (
+        o2.OrderDate > o1.OrderDate
+        OR (o2.OrderDate = o1.OrderDate AND o2.OrderId > o1.OrderId)  -- tie-break same day
+      )
+GROUP BY o1.OrderId, o1.CustId, o1.OrderDate
+ORDER BY o1.CustId, o1.OrderDate, o1.OrderId;
+
+
+
+SELECT OrderId, CustId, OrderDate,
+  LEAD(OrderDate) OVER (
+    PARTITION BY CustId
+    ORDER BY OrderDate, OrderId  
+  ) AS next_order_date
+FROM lab_dataset.sampleorders
+ORDER BY CustId, OrderDate, OrderId;
+
+	
+++++ 7.4.3	Avoid cross-joins	
+
+SELECT c.CustId, o.OrderId, o.ProdId, o.Quantity
+FROM lab_dataset.samplecustomers AS c
+CROSS JOIN
+  lab_dataset.sampleorders AS o 
+ORDER BY
+  c.CustId, o.OrderId;
+
+
+++++ 7.4.4	Data skew / Partition skew
+
+SELECT *
+FROM lab_dataset.INFORMATION_SCHEMA.PARTITIONS
+WHERE table_name = 'partdateday' AND partition_id IS NOT NULL
+ORDER BY partition_id;
+
+	
+++++ 7.4.5	Avoid performing OLTP transactions	
+
+

@@ -1,0 +1,15 @@
+OrderId,CustId,ProdId,Quantity,OrderDate,Status
+Ord01,Cust01,Prod1,5,4/1/2025,cancelled
+Ord03,Cust07,Prod3,10,11/1/2025,cancelled
+Ord05,Cust05,Prod5,22,10/2/2025,cancelled
+Ord07,Cust06,Prod5,13,19/2/2025,cancelled
+Ord09,Cust05,Prod2,10,11/3/2025,cancelled
+Ord25,Cust13,Prod1,100,18/7/2025,shipped
+Ord26,Cust13,Prod2,200,22/7/2025,shipped
+Ord27,Cust10,Prod5,300,1/8/2025,shipped
+Ord28,Cust08,Prod1,400,10/8/2025,shipped
+Ord29,Cust03,Prod3,500,10/8/2025,shipped
+Ord30,Cust09,Prod1,600,15/8/2025,shipped
+Ord40,Cust05,Prod2,25,3/9/2025,delivered
+Ord41,Cust03,Prod3,30,4/9/2025,hold
+Ord42,Cust08,Prod4,22,5/9/2025,confirmed
